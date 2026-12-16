@@ -74,6 +74,9 @@ export function PixiTableCanvas({
     tableclothId,
   });
 
+  const latestCosmeticsRef = useRef({ cardBackId, tableclothId });
+  latestCosmeticsRef.current = { cardBackId, tableclothId };
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {
@@ -97,6 +100,7 @@ export function PixiTableCanvas({
 
     void scene.mount(container).then(() => {
       if (!cancelled) {
+        scene.setCosmetics(latestCosmeticsRef.current);
         onReadyRef.current?.(scene);
       }
     });
@@ -121,12 +125,8 @@ export function PixiTableCanvas({
   }, [allowReversed]);
 
   useEffect(() => {
-    sceneRef.current?.setCardBack(cardBackId);
-  }, [cardBackId]);
-
-  useEffect(() => {
-    sceneRef.current?.setTablecloth(tableclothId);
-  }, [tableclothId]);
+    sceneRef.current?.setCosmetics({ cardBackId, tableclothId });
+  }, [cardBackId, tableclothId]);
 
   return (
     <div

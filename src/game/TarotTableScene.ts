@@ -66,6 +66,11 @@ export interface TarotTableOptions {
   readonly callbacks?: TarotTableCallbacks;
 }
 
+export interface TarotTableCosmetics {
+  readonly cardBackId?: string;
+  readonly tableclothId?: string;
+}
+
 export interface TarotTableController {
   mount(container: HTMLElement): Promise<void>;
   destroy(): void;
@@ -75,6 +80,7 @@ export interface TarotTableController {
   setAllowReversed(allowReversed: boolean): void;
   setCardBack(cardBackId: string): void;
   setTablecloth(tableclothId: string): void;
+  setCosmetics(cosmetics: TarotTableCosmetics): void;
   setCallbacks(callbacks: TarotTableCallbacks): void;
   triggerShuffle(): void;
   proceedToCut(): void;
@@ -84,7 +90,7 @@ export interface TarotTableController {
   getState(): RitualState;
 }
 
-interface TableclothTheme {
+export interface TableclothTheme {
   readonly centerColor: number;
   readonly edgeColor: number;
   readonly filigreeColor: number;
@@ -116,6 +122,12 @@ const TABLECLOTH_THEMES: Readonly<Record<string, TableclothTheme>> = {
     filigreeColor: 0x5d4327,
     labelColor: 0x2b1e12,
   },
+  botanical_ink: {
+    centerColor: 0x1f2d24,
+    edgeColor: 0x0c140f,
+    filigreeColor: 0xcab072,
+    labelColor: 0xede2c7,
+  },
   indigo_celestial: {
     centerColor: 0x182742,
     edgeColor: 0x080e1a,
@@ -124,7 +136,7 @@ const TABLECLOTH_THEMES: Readonly<Record<string, TableclothTheme>> = {
   },
 };
 
-function resolveTableclothTheme(tableclothId: string): TableclothTheme {
+export function resolveTableclothTheme(tableclothId: string): TableclothTheme {
   return TABLECLOTH_THEMES[tableclothId] ?? TABLECLOTH_THEMES.emerald_baize;
 }
 
@@ -491,6 +503,15 @@ export class TarotTableScene implements TarotTableController {
     this.drawBackdrop();
     this.layoutSlots();
     this.updatePromptCopy();
+  }
+
+  setCosmetics(cosmetics: TarotTableCosmetics): void {
+    if (cosmetics.cardBackId) {
+      this.setCardBack(cosmetics.cardBackId);
+    }
+    if (cosmetics.tableclothId) {
+      this.setTablecloth(cosmetics.tableclothId);
+    }
   }
 
   setCallbacks(callbacks: TarotTableCallbacks): void {

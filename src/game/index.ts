@@ -7,8 +7,11 @@ export const GAME_LAYER: LayerDescriptor = {
 
 export {
   TarotTableScene,
+  resolveTableclothTheme,
+  type TableclothTheme,
   type TarotTableCallbacks,
   type TarotTableController,
+  type TarotTableCosmetics,
   type TarotTableOptions,
   type TarotTableSfxKey,
 } from './TarotTableScene';
