@@ -34,6 +34,7 @@ import { CompendiumView } from '@ui/views/CompendiumView';
 import { FreeReadingView } from '@ui/views/FreeReadingView';
 import { JournalView } from '@ui/views/JournalView';
 import { ShopView } from '@ui/views/ShopView';
+import { StoryModeView } from '@ui/views/StoryModeView';
 
 export type AppNavTab = 'table' | 'journal' | 'compendium' | 'shop' | 'prologue';
 
@@ -209,23 +210,6 @@ export function App() {
     setActiveTab(tabId);
   };
 
-  const placeholderCopy =
-    locale === 'vi'
-      ? {
-          eyebrow: 'Sắp Ra Mắt Trong Atelier',
-          description:
-            'Phân hệ này đã được định tuyến sẵn trong khung điều hướng và sẽ kết nối cùng sổ lưu trữ hiện tại của bạn.',
-          backToTable: 'Quay Lại Bàn Trải Bài',
-        }
-      : {
-          eyebrow: 'Atelier Module Reserved',
-          description:
-            'This section is wired into the navigation shell and shares your active Guest or Cloud persistence ledger.',
-          backToTable: 'Return to Reading Table',
-        };
-
-  const activeTabMeta = NAV_TABS.find((item) => item.id === activeTab) ?? NAV_TABS[0]!;
-
   return (
     <div className="min-h-screen bg-[#f4ecd8] text-[#231b15]">
       <header className="border-b-2 border-[#231b15] bg-[#faf4e4] px-4 py-2.5">
@@ -347,30 +331,17 @@ export function App() {
             onBackToTable={() => handleTabSelect('table')}
           />
         ) : (
-          <section className="mx-auto my-8 max-w-xl border-2 border-[#231b15] bg-[#faf4e4] p-2 shadow-[6px_6px_0_#231b15]">
-            <div className="border border-[#231b15]/70 px-8 py-10 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#231b15] bg-[#efe3c6]">
-                {renderTabIcon(activeTab)}
-              </div>
-              <p className="text-xs tracking-[0.24em] text-[#6d5943] uppercase">
-                {placeholderCopy.eyebrow}
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-wide text-[#231b15]">
-                {activeTabMeta.label[locale]}
-              </h2>
-              <div className="mx-auto my-4 h-px w-28 bg-[#231b15]/35" />
-              <p className="text-sm leading-relaxed text-[#4b3c2d]">
-                {placeholderCopy.description}
-              </p>
-              <button
-                type="button"
-                onClick={() => handleTabSelect('table')}
-                className="mt-6 cursor-pointer border border-[#231b15] bg-[#231b15] px-4 py-2 text-xs font-semibold tracking-wider text-[#faf4e4] uppercase transition hover:bg-[#3a2d23]"
-              >
-                {placeholderCopy.backToTable}
-              </button>
-            </div>
-          </section>
+          <StoryModeView
+            repository={repository}
+            locale={locale}
+            profile={profile}
+            audio={audioManager}
+            cardBackId={profile?.equippedCardBack ?? 'classic_ivory'}
+            tableclothId={profile?.equippedTablecloth ?? 'emerald_baize'}
+            onProfileUpdate={handleProfileUpdate}
+            onBackToTable={() => handleTabSelect('table')}
+            onOpenJournal={() => handleTabSelect('journal')}
+          />
         )}
       </main>
 
