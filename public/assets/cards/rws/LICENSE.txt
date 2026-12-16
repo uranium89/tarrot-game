@@ -1,0 +1,22 @@
+Rider-Waite-Smith Tarot Deck (1909)
+==================================
+
+Artwork: Pamela Colman Smith (1878–1951)
+Concept & Text: Arthur Edward Waite (1857–1942)
+Original Publisher: William Rider & Son, Ltd., London (December 1909)
+
+Copyright & Public Domain Notice:
+All 78 illustrations in this directory (`public/assets/cards/rws/*.jpg`) are
+from the original 1909 Rider-Waite-Smith Tarot deck. Because the deck was
+published in 1909 and both creators passed away more than 70 years ago
+(Pamela Colman Smith in 1951; Arthur Edward Waite in 1942), the original
+1909 card artwork is in the public domain worldwide (including the United
+States under pre-1929 publication rules and life+70 jurisdictions).
+
+Source Archive:
+Wikimedia Commons (Rider-Waite tarot deck 1909 scans:
+`RWS_Tarot_00_Fool.jpg` – `RWS_Tarot_21_World.jpg`,
+`Wands01.jpg` – `Wands14.jpg`,
+`Cups01.jpg` – `Cups14.jpg`,
+`Swords01.jpg` – `Swords14.jpg`,
+`Pents01.jpg` – `Pents14.jpg`), resized for web/game rendering.
