@@ -4,9 +4,12 @@ import {
   Check,
   Compass,
   Flame,
+  Loader2,
+  Lock,
   RotateCcw,
   Save,
   Sparkles,
+  WifiOff,
   Wind,
   Droplets,
   Mountain,
@@ -41,6 +44,13 @@ export interface ReadingResultDrawerProps {
   readonly saveError?: string | null;
   readonly aiSynthesis?: string | null;
   readonly aiSynthesisSlot?: ReactNode;
+  readonly isAuthenticated?: boolean;
+  readonly remainingAiQuota?: number | null;
+  readonly aiDailyLimit?: number;
+  readonly isAiLoading?: boolean;
+  readonly aiFallbackNotice?: string | null;
+  readonly aiProvider?: string | null;
+  readonly onRequestAiSynthesis?: () => Promise<void> | void;
 }
 
 const ELEMENT_BAR_COLORS: Readonly<Record<Element, string>> = {
@@ -93,6 +103,13 @@ export function ReadingResultDrawer({
   saveError = null,
   aiSynthesis = null,
   aiSynthesisSlot,
+  isAuthenticated = false,
+  remainingAiQuota = null,
+  aiDailyLimit = 5,
+  isAiLoading = false,
+  aiFallbackNotice = null,
+  aiProvider = null,
+  onRequestAiSynthesis,
 }: ReadingResultDrawerProps) {
   const [failedImages, setFailedImages] = useState<Readonly<Record<string, boolean>>>({});
 
@@ -144,9 +161,15 @@ export function ReadingResultDrawer({
           reversedRatio: 'Lá Ngược',
           cardInspectTitle: 'Soi Chi Tiết Lá Bài',
           positionContext: 'Vị Trí Trải Bài',
-          oracleSlotTitle: 'Tổng Hợp Chuyên Sâu (Oracle)',
-          oracleSlotPending:
-            'Bản luận giải ngoại tuyến hoàn chỉnh ở trên luôn sẵn sàng; mục tổng hợp AI chuyên sâu sẽ kết nối tại đây.',
+          oracleSlotTitle: 'Tổng Hợp Chuyên Sâu AI (Oracle)',
+          oracleAction: 'Tổng Hợp AI Chuyên Sâu',
+          oracleLoading: 'Đang kết nối Oracle để tổng hợp…',
+          oracleGuestHint:
+            'Đăng nhập ở mục Tài Khoản để mở khóa Tổng Hợp AI Chuyên Sâu. Bản luận giải ngoại tuyến hoàn chỉnh ở trên luôn sẵn sàng cho Chế Độ Khách.',
+          oracleQuotaLabel: 'Lượt AI còn lại hôm nay',
+          oracleQuotaExhausted:
+            'Bạn đã dùng hết lượt AI trong ngày. Bản luận giải ngoại tuyến đầy đủ ở trên vẫn hiển thị trọn vẹn.',
+          oracleProviderLabel: 'Nguồn Oracle',
           notesLabel: 'Ghi Chú Cá Nhân',
           notesPlaceholder: 'Ghi lại cảm nhận, trực giác hoặc dấu ấn từ trải bài này…',
           saveToJournal: 'Lưu Vào Nhật Ký',
@@ -165,9 +188,15 @@ export function ReadingResultDrawer({
           reversedRatio: 'Reversed',
           cardInspectTitle: 'Card Inspection',
           positionContext: 'Spread Position',
-          oracleSlotTitle: 'Oracle Deep Synthesis',
-          oracleSlotPending:
-            'Your complete offline rule-based interpretation is shown above; optional AI Oracle synthesis connects in this slot.',
+          oracleSlotTitle: 'AI Deep Synthesis',
+          oracleAction: 'AI Deep Synthesis',
+          oracleLoading: 'Synthesizing spread with Oracle…',
+          oracleGuestHint:
+            'Sign in via Account to unlock optional AI Deep Synthesis. Your complete offline rule-based interpretation above remains 100% available in Guest mode.',
+          oracleQuotaLabel: 'Daily AI quota remaining',
+          oracleQuotaExhausted:
+            'Daily AI synthesis quota reached. Your complete offline rule-based interpretation above remains active.',
+          oracleProviderLabel: 'Oracle adapter',
           notesLabel: 'Personal Reflection Notes',
           notesPlaceholder: 'Record your impressions, synchronicities, or next steps…',
           saveToJournal: 'Save to Journal',
@@ -435,25 +464,95 @@ export function ReadingResultDrawer({
                 </div>
               </section>
 
-              {/* Extensible AI Oracle Synthesis Section (Issue #8 hook) */}
+              {/* Extensible AI Oracle Synthesis Section (Issue #8) */}
               <section
                 aria-label={copy.oracleSlotTitle}
                 data-testid="ai-synthesis-section"
-                className="space-y-2 border border-dashed border-[#7c5822] bg-[#faf4e4] p-4"
+                className="space-y-3 border border-dashed border-[#7c5822] bg-[#faf4e4] p-4"
               >
-                <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#7c5822] uppercase">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{copy.oracleSlotTitle}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#7c5822] uppercase">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{copy.oracleSlotTitle}</span>
+                  </div>
+                  {isAuthenticated && remainingAiQuota !== null && (
+                    <span
+                      data-testid="ai-quota-badge"
+                      className="border border-[#7c5822]/40 bg-[#efe3c6] px-2 py-0.5 text-[11px] font-medium text-[#4b3c2d] tabular-nums"
+                    >
+                      {copy.oracleQuotaLabel}: {remainingAiQuota}/{aiDailyLimit}
+                    </span>
+                  )}
                 </div>
+
                 {aiSynthesisSlot ? (
                   aiSynthesisSlot
                 ) : aiSynthesis ? (
-                  <p className="text-sm leading-relaxed text-[#231b15] whitespace-pre-line">
-                    {aiSynthesis}
-                  </p>
+                  <div className="space-y-2">
+                    <p
+                      data-testid="ai-synthesis-text"
+                      className="text-sm leading-relaxed whitespace-pre-line text-[#231b15]"
+                    >
+                      {aiSynthesis}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6d5943]">
+                      {aiProvider && (
+                        <span>
+                          {copy.oracleProviderLabel}: {aiProvider}
+                        </span>
+                      )}
+                      <p className="italic">{t(locale, 'ai.disclaimer')}</p>
+                    </div>
+                  </div>
+                ) : isAuthenticated ? (
+                  <div className="space-y-2.5">
+                    {onRequestAiSynthesis && (
+                      <button
+                        type="button"
+                        data-testid="ai-synthesis-trigger"
+                        disabled={isAiLoading || remainingAiQuota === 0}
+                        onClick={() => {
+                          void onRequestAiSynthesis();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-2 border border-[#231b15] bg-[#231b15] px-3.5 py-2 text-xs font-semibold tracking-wider text-[#faf4e4] uppercase transition hover:bg-[#3a2d23] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isAiLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5 text-[#e6be68]" aria-hidden="true" />
+                        )}
+                        <span>{isAiLoading ? copy.oracleLoading : copy.oracleAction}</span>
+                      </button>
+                    )}
+
+                    {(aiFallbackNotice || remainingAiQuota === 0) && (
+                      <p
+                        role="status"
+                        data-testid="ai-fallback-notice"
+                        className="flex items-start gap-2 border border-[#7c5822]/50 bg-[#efe3c6] px-3 py-2 text-xs leading-relaxed text-[#4b3c2d]"
+                      >
+                        <WifiOff
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7c5822]"
+                          aria-hidden="true"
+                        />
+                        <span>{aiFallbackNotice ?? copy.oracleQuotaExhausted}</span>
+                      </p>
+                    )}
+
+                    <p className="text-xs italic text-[#6d5943]">{t(locale, 'ai.disclaimer')}</p>
+                  </div>
                 ) : (
-                  <div className="space-y-1 text-xs text-[#6d5943]">
-                    <p>{copy.oracleSlotPending}</p>
+                  <div className="space-y-2 text-xs text-[#6d5943]">
+                    <p
+                      data-testid="ai-guest-prompt"
+                      className="flex items-start gap-2 border border-[#231b15]/25 bg-[#efe3c6]/60 px-3 py-2 text-[#4b3c2d]"
+                    >
+                      <Lock
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7c5822]"
+                        aria-hidden="true"
+                      />
+                      <span>{copy.oracleGuestHint}</span>
+                    </p>
                     <p className="italic">{t(locale, 'ai.disclaimer')}</p>
                   </div>
                 )}
