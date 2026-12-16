@@ -76,7 +76,7 @@ describe('App shell', () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('renders Compendium, Atelier Shop, and Prologue placeholder tabs', async () => {
+  it('renders Compendium, Atelier Shop, and Story Mode Prologue tabs', async () => {
     render(<App />);
 
     // Compendium tab
@@ -87,8 +87,11 @@ describe('App shell', () => {
     fireEvent.click(screen.getByRole('button', { name: /atelier shop/i }));
     expect(await screen.findByTestId('shop-view')).toBeInTheDocument();
 
-    // Prologue placeholder tab remains reserved
+    // Prologue Story Mode tab
     fireEvent.click(screen.getByRole('button', { name: /prologue/i }));
-    expect(screen.getByText(/atelier module reserved/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('story-mode-view')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /the watchmaker's crossroads/i }),
+    ).toBeInTheDocument();
   });
 });
