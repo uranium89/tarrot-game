@@ -25,12 +25,22 @@ import type { RitualDrawnCard, RitualPhase, RitualState } from '@domain/tarot/ri
 import { SPREADS, getSpreadById } from '@domain/tarot/spreads';
 import type { Locale, ReadingTopic, SpreadId } from '@domain/tarot/types';
 import type { TarotTableController, TarotTableSfxKey } from '@game/TarotTableScene';
+import {
+  DEFAULT_AI_DAILY_LIMIT,
+  getDailyAiQuotaStatus,
+  requestAiSynthesis,
+} from '@services/ai/aiSynthesisService';
 import { audioManager, type AudioManager } from '@services/audio/AudioManager';
 import {
   buildReadingRecord,
   createReadingId,
   persistCompletedReading,
 } from '@services/storage/readingPersistence';
+import {
+  getCurrentSession,
+  isSupabaseConfigured,
+  onAuthStateChange,
+} from '@services/supabase/client';
 import { PixiTableCanvas } from '@ui/components/PixiTableCanvas';
 import { ReadingResultDrawer } from '@ui/components/ReadingResultDrawer';
 
@@ -84,6 +94,13 @@ export function FreeReadingView({
   const [isSaved, setIsSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [remainingAiQuota, setRemainingAiQuota] = useState<number | null>(null);
+  const [aiSynthesis, setAiSynthesis] = useState<string | null>(null);
+  const [aiProvider, setAiProvider] = useState<string | null>(null);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [aiFallbackNotice, setAiFallbackNotice] = useState<string | null>(null);
+
   useEffect(() => {
     setAllowReversed(defaultAllowReversed);
   }, [defaultAllowReversed]);
@@ -91,6 +108,49 @@ export function FreeReadingView({
   useEffect(() => {
     audio.init();
   }, [audio]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) {
+      setIsAuthenticated(false);
+      setRemainingAiQuota(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const refreshAuthAndQuota = async (hasSession: boolean) => {
+      if (cancelled) {
+        return;
+      }
+      setIsAuthenticated(hasSession);
+      if (!hasSession) {
+        setRemainingAiQuota(null);
+        return;
+      }
+      const quota = await getDailyAiQuotaStatus();
+      if (!cancelled && quota) {
+        setRemainingAiQuota(quota.remaining);
+      }
+    };
+
+    void getCurrentSession()
+      .then((session) => refreshAuthAndQuota(Boolean(session?.user?.id)))
+      .catch(() => {
+        if (!cancelled) {
+          setIsAuthenticated(false);
+          setRemainingAiQuota(null);
+        }
+      });
+
+    const unsubscribe = onAuthStateChange((_event, session) => {
+      void refreshAuthAndQuota(Boolean(session?.user?.id));
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
 
   const activeSpread = useMemo(
     () => getSpreadById(spreadId) ?? SPREADS[1] ?? SPREADS[0]!,
@@ -174,6 +234,10 @@ export function FreeReadingView({
         setIsSaved(false);
         setSaveError(null);
         setNotes('');
+        setAiSynthesis(null);
+        setAiProvider(null);
+        setIsAiLoading(false);
+        setAiFallbackNotice(null);
         return;
       }
 
@@ -248,6 +312,10 @@ export function FreeReadingView({
     setSavedRecord(null);
     setIsSaved(false);
     setSaveError(null);
+    setAiSynthesis(null);
+    setAiProvider(null);
+    setIsAiLoading(false);
+    setAiFallbackNotice(null);
     setIsSetupOpen(false);
     controllerRef.current?.triggerShuffle();
   };
@@ -260,6 +328,10 @@ export function FreeReadingView({
     setSavedRecord(null);
     setIsSaved(false);
     setSaveError(null);
+    setAiSynthesis(null);
+    setAiProvider(null);
+    setIsAiLoading(false);
+    setAiFallbackNotice(null);
     persistedReadingIdRef.current = null;
     completedStateRef.current = null;
     setIsSetupOpen(true);
@@ -324,6 +396,84 @@ export function FreeReadingView({
       setSaveError(message);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleRequestAiSynthesis = async () => {
+    if (!interpretation || isAiLoading) {
+      return;
+    }
+    playUiClick();
+    setIsAiLoading(true);
+    setAiFallbackNotice(null);
+
+    try {
+      const sourceSpread = completedStateRef.current?.spread ?? activeSpread;
+      const result = await requestAiSynthesis({
+        readingId: savedRecord?.id ?? persistedReadingIdRef.current ?? undefined,
+        spreadId: sourceSpread.id,
+        spreadName: sourceSpread.name[locale],
+        topic,
+        locale,
+        question,
+        drawnCards,
+      });
+
+      if (result.status === 'success' && result.synthesis) {
+        setAiSynthesis(result.synthesis);
+        setAiProvider(result.provider);
+        if (result.remainingQuota !== null) {
+          setRemainingAiQuota(result.remainingQuota);
+        }
+        if (savedRecord) {
+          const updatedRecord: ReadingRecord = {
+            ...savedRecord,
+            aiSynthesis: result.synthesis,
+          };
+          setSavedRecord(updatedRecord);
+          await repository.saveReading(updatedRecord).catch(() => {});
+          onReadingSaved?.(updatedRecord);
+        }
+        return;
+      }
+
+      if (result.status === 'unauthenticated') {
+        setIsAuthenticated(false);
+        setRemainingAiQuota(null);
+        setAiFallbackNotice(
+          locale === 'vi'
+            ? 'Phiên đăng nhập chưa sẵn sàng. Bản luận giải ngoại tuyến hoàn chỉnh ở trên vẫn khả dụng.'
+            : 'Sign in to unlock AI synthesis. Your complete offline rule-based interpretation above remains available.',
+        );
+        return;
+      }
+
+      if (result.status === 'quota_exceeded') {
+        setRemainingAiQuota(0);
+        setAiFallbackNotice(
+          locale === 'vi'
+            ? 'Đã đạt giới hạn lượt AI trong ngày (0 lượt còn lại). Tiếp tục dùng bản luận giải ngoại tuyến đầy đủ ở trên.'
+            : 'Daily AI quota reached (0 remaining). Falling back seamlessly to your complete offline rule-based reading above.',
+        );
+        return;
+      }
+
+      if (result.status === 'offline') {
+        setAiFallbackNotice(
+          locale === 'vi'
+            ? 'Không có kết nối mạng tới Oracle AI. Bản luận giải ngoại tuyến đầy đủ ở trên vẫn đang hoạt động.'
+            : 'Offline or network unreachable. Your complete offline rule-based reading above remains available.',
+        );
+        return;
+      }
+
+      setAiFallbackNotice(
+        locale === 'vi'
+          ? 'Oracle AI tạm thời gián đoạn. Bản luận giải ngoại tuyến đầy đủ ở trên vẫn đang hoạt động.'
+          : 'AI Oracle is temporarily unavailable. Your complete offline rule-based reading above remains available.',
+      );
+    } finally {
+      setIsAiLoading(false);
     }
   };
 
@@ -752,8 +902,15 @@ export function FreeReadingView({
         isSaving={isSaving}
         isSaved={isSaved}
         saveError={saveError}
-        aiSynthesis={savedRecord?.aiSynthesis ?? null}
+        aiSynthesis={aiSynthesis ?? savedRecord?.aiSynthesis ?? null}
         aiSynthesisSlot={aiSynthesisSlot}
+        isAuthenticated={isAuthenticated}
+        remainingAiQuota={remainingAiQuota}
+        aiDailyLimit={DEFAULT_AI_DAILY_LIMIT}
+        isAiLoading={isAiLoading}
+        aiFallbackNotice={aiFallbackNotice}
+        aiProvider={aiProvider}
+        onRequestAiSynthesis={handleRequestAiSynthesis}
       />
     </section>
   );
