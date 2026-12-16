@@ -35,6 +35,27 @@ const CARD_BACK_PALETTES: Readonly<Record<string, CardBackPalette>> = {
     gold: 0xb68635,
     accent: 0x6f5129,
   },
+  astral_woodcut: {
+    base: 0x18233a,
+    innerFill: 0x11192b,
+    ink: 0x090e19,
+    gold: 0xd8bd74,
+    accent: 0x4d6796,
+  },
+  gilded_rose: {
+    base: 0x4b181f,
+    innerFill: 0x371016,
+    ink: 0x1b070a,
+    gold: 0xd9a857,
+    accent: 0x9b4b53,
+  },
+  alchemist_sigil: {
+    base: 0x1e1a18,
+    innerFill: 0x151210,
+    ink: 0x0b0908,
+    gold: 0xd5a94e,
+    accent: 0x8e6b2b,
+  },
   obsidian_gold: {
     base: 0x1e1a18,
     innerFill: 0x151210,
@@ -138,6 +159,31 @@ export function createCardBackContext(cardBackId: string): GraphicsContext {
     .stroke({ width: 1.3, color: palette.gold });
   ctx.circle(0, 0, 28).stroke({ width: 0.9, color: palette.ink });
   ctx.circle(0, 0, 18).stroke({ width: 0.9, color: palette.gold, alpha: 0.85 });
+
+  // Motif-specific engraving details for distinct vintage card backs
+  if (cardBackId === 'astral_woodcut' || cardBackId === 'celestial_indigo') {
+    ctx.circle(0, 0, 42).stroke({ width: 0.8, color: palette.gold, alpha: 0.55 });
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i * Math.PI) / 6;
+      ctx.circle(Math.cos(a) * 42, Math.sin(a) * 42, 1.4).fill(palette.gold);
+    }
+  } else if (cardBackId === 'gilded_rose' || cardBackId === 'crimson_velvet') {
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI) / 4;
+      ctx
+        .circle(Math.cos(a) * 23, Math.sin(a) * 23, 6)
+        .stroke({ width: 0.85, color: palette.gold, alpha: 0.72 });
+    }
+  } else if (cardBackId === 'alchemist_sigil' || cardBackId === 'obsidian_gold') {
+    for (const dir of [-1, 1] as const) {
+      ctx
+        .moveTo(0, dir * -26)
+        .lineTo(22.5, dir * 13)
+        .lineTo(-22.5, dir * 13)
+        .closePath();
+    }
+    ctx.stroke({ width: 0.9, color: palette.gold, alpha: 0.8 });
+  }
 
   // 8-point engraving compass star
   const rays = 8;

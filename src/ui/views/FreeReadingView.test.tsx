@@ -93,6 +93,7 @@ vi.mock('@ui/components/PixiTableCanvas', () => ({
         },
         setCardBack: () => {},
         setTablecloth: () => {},
+        setCosmetics: () => {},
         setCallbacks: () => {},
         triggerShuffle: () => {
           stateRef.current = startShuffle(stateRef.current, ALL_TAROT_CARDS, () => 0.25);

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockSound } = vi.hoisted(() => {
@@ -43,6 +43,7 @@ describe('App shell', () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
@@ -73,5 +74,21 @@ describe('App shell', () => {
 
     expect(errorSpy).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('renders Compendium, Atelier Shop, and Prologue placeholder tabs', async () => {
+    render(<App />);
+
+    // Compendium tab
+    fireEvent.click(screen.getByRole('button', { name: /compendium/i }));
+    expect(await screen.findByTestId('compendium-view')).toBeInTheDocument();
+
+    // Shop tab
+    fireEvent.click(screen.getByRole('button', { name: /atelier shop/i }));
+    expect(await screen.findByTestId('shop-view')).toBeInTheDocument();
+
+    // Prologue placeholder tab remains reserved
+    fireEvent.click(screen.getByRole('button', { name: /prologue/i }));
+    expect(screen.getByText(/atelier module reserved/i)).toBeInTheDocument();
   });
 });

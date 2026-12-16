@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookMarked,
   BookOpen,
   Globe,
@@ -13,6 +14,7 @@ import { t } from '@domain/i18n/dictionary';
 import {
   createDefaultProfile,
   type PersistenceRepository,
+  type ReadingRecord,
   type UserProfileState,
 } from '@domain/persistence/types';
 import type { Locale } from '@domain/tarot/types';
@@ -28,7 +30,10 @@ import { createSupabaseStore } from '@services/supabase/supabaseStore';
 import { syncGuestToCloud } from '@services/supabase/syncGuestToCloud';
 import { AudioControls } from '@ui/components/AudioControls';
 import { AuthModal } from '@ui/components/AuthModal';
+import { CompendiumView } from '@ui/views/CompendiumView';
 import { FreeReadingView } from '@ui/views/FreeReadingView';
+import { JournalView } from '@ui/views/JournalView';
+import { ShopView } from '@ui/views/ShopView';
 
 export type AppNavTab = 'table' | 'journal' | 'compendium' | 'shop' | 'prologue';
 
@@ -61,8 +66,11 @@ function renderTabIcon(tabId: AppNavTab) {
   }
 }
 
+const READING_REPUTATION_REWARD = 15;
+
 export function App() {
   const guestStore = useMemo<PersistenceRepository>(() => createGuestStore(), []);
+  const rewardedReadingIdsRef = useRef<Set<string>>(new Set());
 
   const [activeTab, setActiveTab] = useState<AppNavTab>('table');
   const [locale, setLocale] = useState<Locale>('en');
@@ -135,7 +143,11 @@ export function App() {
     void repository
       .getProfile()
       .then((loaded) => {
-        if (cancelled || !loaded) {
+        if (cancelled) {
+          return;
+        }
+        if (!loaded) {
+          setProfile(null);
           return;
         }
         setProfile(loaded);
@@ -149,6 +161,33 @@ export function App() {
       cancelled = true;
     };
   }, [repository]);
+
+  const handleProfileUpdate = useCallback((nextProfile: UserProfileState) => {
+    setProfile(nextProfile);
+    setLocale(nextProfile.preferredLocale);
+  }, []);
+
+  const handleReadingSaved = useCallback(
+    (record: ReadingRecord) => {
+      if (rewardedReadingIdsRef.current.has(record.id)) {
+        return;
+      }
+      rewardedReadingIdsRef.current.add(record.id);
+
+      const nowIso = new Date().toISOString();
+      setProfile((prev) => {
+        const base = prev ?? { ...createDefaultProfile(nowIso), preferredLocale: locale };
+        const nextProfile: UserProfileState = {
+          ...base,
+          reputationPoints: base.reputationPoints + READING_REPUTATION_REWARD,
+          updatedAt: nowIso,
+        };
+        void repository.saveProfile(nextProfile).catch(() => {});
+        return nextProfile;
+      });
+    },
+    [locale, repository],
+  );
 
   const handleToggleLocale = () => {
     audioManager.unlock();
@@ -230,8 +269,19 @@ export function App() {
             </nav>
           </div>
 
-          {/* Utility Bar: Language Switcher, Audio Controls, Auth / Sync */}
+          {/* Utility Bar: Reputation, Language Switcher, Audio Controls, Auth / Sync */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleTabSelect('shop')}
+              data-testid="header-reputation-badge"
+              title={locale === 'vi' ? 'Mở Cửa Hàng Cổ Vật' : 'Open Atelier Shop'}
+              className="inline-flex cursor-pointer items-center gap-1.5 border border-[#231b15] bg-[#efe3c6] px-2.5 py-1.5 text-xs font-semibold tracking-wider text-[#231b15] shadow-[2px_2px_0_#231b15] transition hover:bg-[#e5d4ad]"
+            >
+              <Award className="h-3.5 w-3.5 text-[#7c5822]" aria-hidden="true" />
+              <span>{profile?.reputationPoints ?? 0} RP</span>
+            </button>
+
             <button
               type="button"
               onClick={handleToggleLocale}
@@ -278,6 +328,23 @@ export function App() {
             defaultAllowReversed={profile?.allowReversed ?? true}
             cardBackId={profile?.equippedCardBack ?? 'classic_ivory'}
             tableclothId={profile?.equippedTablecloth ?? 'emerald_baize'}
+            onReadingSaved={handleReadingSaved}
+          />
+        ) : activeTab === 'journal' ? (
+          <JournalView
+            repository={repository}
+            locale={locale}
+            onBackToTable={() => handleTabSelect('table')}
+          />
+        ) : activeTab === 'compendium' ? (
+          <CompendiumView repository={repository} locale={locale} />
+        ) : activeTab === 'shop' ? (
+          <ShopView
+            repository={repository}
+            locale={locale}
+            profile={profile}
+            onProfileUpdate={handleProfileUpdate}
+            onBackToTable={() => handleTabSelect('table')}
           />
         ) : (
           <section className="mx-auto my-8 max-w-xl border-2 border-[#231b15] bg-[#faf4e4] p-2 shadow-[6px_6px_0_#231b15]">
